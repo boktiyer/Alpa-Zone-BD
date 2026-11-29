@@ -8,7 +8,9 @@ import { reviews, site } from '@/config/site';
 import { BannerSlider } from '@/components/store/banner-slider';
 import { ProductGrid } from '@/components/store/product-card';
 import { Reveal } from '@/components/reveal';
-import { CashIcon, ReturnIcon, StarIcon, TruckIcon, WhatsAppIcon } from '@/components/icons';
+import { CashIcon, CheckIcon, ReturnIcon, StarIcon, TruckIcon, WhatsAppIcon } from '@/components/icons';
+import { formatPrice } from '@/lib/format';
+import { designs, fabrics, jerseyCopy } from './custom-jersey/data';
 import type { ProductCardData } from '@/types/database';
 
 export default async function HomePage() {
@@ -21,6 +23,8 @@ export default async function HomePage() {
   ]);
   const topCategories = categories.filter((category) => !category.parent_id);
   const covers = await getCategoryCovers(categories);
+  const jersey = jerseyCopy(locale);
+  const jerseyFrom = Math.min(...fabrics.map((fabric) => fabric.prices.round.half));
 
   const heading = 'text-2xl font-bold text-brand-dark sm:text-3xl';
   // Wide letter spacing suits English capitals but splits Bangla letters apart.
@@ -163,6 +167,60 @@ export default async function HomePage() {
           </ul>
         )}
       </section>
+
+      {/* Custom Jersey promo — leads to /custom-jersey */}
+      <Reveal as="section" className="container-page pt-14">
+        <div className="relative overflow-hidden rounded-2xl bg-brand-dark text-white">
+          <span
+            aria-hidden
+            className="absolute inset-0 bg-[radial-gradient(circle_at_15%_20%,rgb(211_177_123/0.22),transparent_55%)]"
+          />
+          <div className="relative grid items-center gap-6 p-5 sm:p-8 lg:grid-cols-2 lg:gap-10 lg:p-10">
+            <div>
+              <span className="inline-block rounded-full bg-gold px-3 py-1 text-xs font-semibold text-brand-dark">
+                {jersey.homeEyebrow}
+              </span>
+              <h2 className="mt-3 text-2xl font-bold leading-tight sm:text-4xl">{jersey.title}</h2>
+              <p className="mt-1 font-display text-lg italic text-gold sm:text-xl">{jersey.tagline}</p>
+              <p className="mt-3 text-sm text-white/85 sm:text-base">
+                {jersey.fromPrice.replace('{price}', formatPrice(jerseyFrom, locale))} ·{' '}
+                {jersey.highlightMin}
+              </p>
+              <ul className="mt-4 space-y-1.5 text-sm">
+                {[jersey.highlightFree, jersey.highlightDelivery].map((text) => (
+                  <li key={text} className="flex items-center gap-2">
+                    <CheckIcon className="size-4 shrink-0 text-gold" />
+                    {text}
+                  </li>
+                ))}
+              </ul>
+              <div className="mt-6 flex flex-col gap-3 sm:flex-row">
+                <Link href="/custom-jersey" className="btn-secondary">
+                  {jersey.exploreDesigns} →
+                </Link>
+                <Link href="/custom-jersey#order" className="btn-whatsapp">
+                  <WhatsAppIcon className="size-5" />
+                  {jersey.orderWhatsApp}
+                </Link>
+              </div>
+            </div>
+
+            <Link href="/custom-jersey" aria-label={jersey.exploreDesigns} className="grid grid-cols-3 gap-2 sm:gap-3">
+              {designs.slice(0, 3).map((design) => (
+                <span key={design.id} className="relative aspect-[3/4] overflow-hidden rounded-xl bg-white">
+                  <Image
+                    src={design.src}
+                    alt=""
+                    fill
+                    sizes="(min-width: 1024px) 190px, 31vw"
+                    className="object-cover transition-transform duration-500 ease-soft hover:scale-105"
+                  />
+                </span>
+              ))}
+            </Link>
+          </div>
+        </div>
+      </Reveal>
 
       {newest.products.length === 0 ? (
         <section className="container-page pt-10">

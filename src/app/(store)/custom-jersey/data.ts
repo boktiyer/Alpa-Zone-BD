@@ -55,6 +55,8 @@ const en = {
   highlightMin: 'Minimum 10 pieces',
   highlightDelivery: '3–5 working days delivery',
   highlightFree: 'Name, number & logo included',
+  fromPrice: 'From {price} per piece',
+  homeEyebrow: 'New · Team jerseys',
 
   pricingTitle: 'Fabric & pricing',
   pricingNote: 'Price per piece. Minimum order 10 pieces.',
@@ -135,6 +137,8 @@ const bn: JerseyCopy = {
   highlightMin: 'সর্বনিম্ন ১০ পিস',
   highlightDelivery: '৩–৫ কর্মদিবসে ডেলিভারি',
   highlightFree: 'নাম, নম্বর ও লোগো ফ্রি',
+  fromPrice: 'প্রতি পিস মাত্র {price} থেকে',
+  homeEyebrow: 'নতুন · টিম জার্সি',
 
   pricingTitle: 'ফেব্রিক ও দাম',
   pricingNote: 'প্রতি পিসের দাম। সর্বনিম্ন অর্ডার ১০ পিস।',

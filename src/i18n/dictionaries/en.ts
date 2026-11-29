@@ -74,6 +74,8 @@ const en = {
   },
   category: {
     subCategories: 'Sub-categories',
+    comingSoon: 'Coming soon',
+    comingSoonText: 'This collection is on its way. New products will be added here very soon — message us on WhatsApp to ask about it.',
   },
   product: {
     viewDetails: 'View details',

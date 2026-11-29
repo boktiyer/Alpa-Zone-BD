@@ -150,6 +150,30 @@ export async function listProducts(
 }
 
 /** Ids of a category and every sub-category below it (any depth). */
+/** Ids of categories that have at least one product on sale (used for "Coming soon"). */
+export const getStockedCategoryIds = cache(async (): Promise<Set<string> | null> => {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from('products')
+    .select('category_id')
+    .eq('is_active', true)
+    .not('category_id', 'is', null);
+  logError('getStockedCategoryIds', error);
+  // On an error return null, so nothing is wrongly marked "Coming soon".
+  if (error) return null;
+  return new Set(((data as { category_id: string }[] | null) ?? []).map((row) => row.category_id));
+});
+
+/** True if the category or any of its sub-categories has a product. */
+export function categoryHasProducts(
+  categories: Category[],
+  rootId: string,
+  stocked: Set<string> | null,
+): boolean {
+  if (!stocked) return true;
+  return categoryWithDescendants(categories, rootId).some((id) => stocked.has(id));
+}
+
 export function categoryWithDescendants(categories: Category[], rootId: string): string[] {
   const ids = [rootId];
   for (let i = 0; i < ids.length; i++) {

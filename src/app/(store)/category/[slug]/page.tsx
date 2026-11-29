@@ -4,7 +4,9 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getI18n } from '@/i18n/server';
 import { tr } from '@/i18n/config';
-import { getCategories } from '@/lib/queries';
+import { categoryHasProducts, getCategories, getStockedCategoryIds } from '@/lib/queries';
+import { whatsappLink } from '@/config/site';
+import { WhatsAppIcon } from '@/components/icons';
 import { ProductListing, type ListingSearchParams } from '@/components/store/product-listing';
 
 type Props = {
@@ -21,13 +23,20 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function CategoryPage({ params, searchParams }: Props) {
   const [{ slug }, query] = await Promise.all([params, searchParams]);
-  const [{ locale, t }, categories] = await Promise.all([getI18n(), getCategories()]);
+  const [{ locale, t }, categories, stocked] = await Promise.all([
+    getI18n(),
+    getCategories(),
+    getStockedCategoryIds(),
+  ]);
 
   const category = categories.find((item) => categorySlugCandidates(slug).includes(item.slug));
   if (!category) notFound();
 
   const parent = categories.find((item) => item.id === category.parent_id);
   const children = categories.filter((item) => item.parent_id === category.id);
+  // A section with no products yet shows "Coming soon" until the first one is added.
+  const comingSoon = !categoryHasProducts(categories, category.id, stocked);
+  const name = tr(category, 'name', locale);
 
   return (
     <div className="container-page pt-6">
@@ -55,21 +64,45 @@ export default async function CategoryPage({ params, searchParams }: Props) {
             <li key={child.id}>
               <Link
                 href={categoryPath(child.slug)}
-                className="block rounded-full border border-gold bg-blush px-4 py-1.5 text-sm font-medium text-brand-dark hover:border-brand"
+                className="flex items-center gap-2 rounded-full border border-gold bg-blush px-4 py-1.5 text-sm font-medium text-brand-dark hover:border-brand"
               >
                 {tr(child, 'name', locale)}
+                {!categoryHasProducts(categories, child.id, stocked) && (
+                  <span className="rounded-full bg-gold px-2 py-0.5 text-[11px] font-semibold leading-none text-brand-dark">
+                    {t.category.comingSoon}
+                  </span>
+                )}
               </Link>
             </li>
           ))}
         </ul>
       )}
 
-      {/* Products of this category and all its sub-categories. */}
-      <ProductListing
-        searchParams={query}
-        basePath={categoryPath(category.slug)}
-        fixedCategory={category}
-      />
+      {comingSoon ? (
+        <div className="mx-auto mt-8 max-w-xl rounded-2xl border border-gold/60 bg-white p-6 text-center sm:p-8">
+          <span className="inline-block rounded-full bg-gold px-4 py-1 text-sm font-semibold text-brand-dark">
+            {t.category.comingSoon}
+          </span>
+          <p className="mt-4 font-display text-2xl font-bold text-brand">{name}</p>
+          <p className="mt-2 text-zinc-700">{t.category.comingSoonText}</p>
+          <a
+            href={whatsappLink(`${name} — ${t.category.comingSoon}?`)}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="btn-whatsapp mt-5"
+          >
+            <WhatsAppIcon className="size-5" />
+            WhatsApp
+          </a>
+        </div>
+      ) : (
+        // Products of this category and all its sub-categories.
+        <ProductListing
+          searchParams={query}
+          basePath={categoryPath(category.slug)}
+          fixedCategory={category}
+        />
+      )}
     </div>
   );
 }

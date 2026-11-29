@@ -76,6 +76,8 @@ const bn: Dictionary = {
   },
   category: {
     subCategories: 'সাব-ক্যাটাগরি',
+    comingSoon: 'শীঘ্রই আসছে',
+    comingSoonText: 'এই কালেকশনটি শীঘ্রই আসছে। খুব তাড়াতাড়ি এখানে নতুন প্রোডাক্ট যোগ হবে — জানতে WhatsApp-এ মেসেজ করুন।',
   },
   product: {
     viewDetails: 'বিস্তারিত দেখুন',
