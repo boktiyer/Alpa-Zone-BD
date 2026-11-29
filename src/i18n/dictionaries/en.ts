@@ -17,6 +17,7 @@ const en = {
     wishlist: 'Wishlist',
     orders: 'My orders',
     track: 'Track order',
+    customJersey: 'Custom Jersey',
     search: 'Search products…',
     searchButton: 'Search',
     menu: 'Menu',

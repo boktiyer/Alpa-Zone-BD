@@ -52,6 +52,11 @@ export async function Footer() {
               </Link>
             </li>
             <li>
+              <Link href="/custom-jersey" className="transition-colors hover:text-gold">
+                {t.nav.customJersey}
+              </Link>
+            </li>
+            <li>
               <Link href="/track-order" className="transition-colors hover:text-gold">
                 {t.nav.track}
               </Link>

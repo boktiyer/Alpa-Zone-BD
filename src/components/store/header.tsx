@@ -58,6 +58,7 @@ export async function Header() {
       href: categoryPath(category.slug),
       label: tr(category, 'name', locale),
     })),
+    { href: '/custom-jersey', label: t.nav.customJersey },
     { href: '/track-order', label: t.nav.track },
     { href: '/contact', label: t.footer.contactUs },
   ];

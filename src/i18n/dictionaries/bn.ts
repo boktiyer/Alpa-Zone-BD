@@ -19,6 +19,7 @@ const bn: Dictionary = {
     wishlist: 'উইশলিস্ট',
     orders: 'আমার অর্ডার',
     track: 'অর্ডার ট্র্যাক',
+    customJersey: 'কাস্টম জার্সি',
     search: 'প্রোডাক্ট খুঁজুন…',
     searchButton: 'খুঁজুন',
     menu: 'মেনু',
