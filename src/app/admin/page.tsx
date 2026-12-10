@@ -10,35 +10,52 @@ import {
   shiftDay,
 } from '@/lib/admin';
 import { formatDateTime, formatNumber, formatPrice } from '@/lib/format';
-import { Badge, card } from '@/components/admin/ui';
+import { getCodAdvanceRequired } from '@/lib/queries';
+import { setCodAdvanceRequired } from '@/app/admin/actions';
+import { SubmitButton } from '@/components/admin/client';
+import { Badge, card, Notice } from '@/components/admin/ui';
 import type { OrderStatus, PaymentStatus } from '@/types/database';
 
 const CHART_DAYS = 14;
 
-export default async function AdminDashboardPage() {
-  const { locale, t, L } = await getAdminI18n();
-  const supabase = await requireAdmin();
+export default async function AdminDashboardPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ ok?: string; error?: string }>;
+}) {
+  const [notice, { locale, t, L }, supabase] = await Promise.all([
+    searchParams,
+    getAdminI18n(),
+    requireAdmin(),
+  ]);
 
   const today = dhakaDay(new Date());
   const monthStart = `${today.slice(0, 7)}-01`;
   const chartStart = shiftDay(today, -(CHART_DAYS - 1));
 
-  const [recent, totalOrders, pendingOrders, toVerify, stockRows, latest] = await Promise.all([
-    ordersBetween(chartStart < monthStart ? chartStart : monthStart, today),
-    supabase.from('orders').select('*', { count: 'exact', head: true }),
-    supabase.from('orders').select('*', { count: 'exact', head: true }).eq('status', 'pending'),
-    supabase
-      .from('orders')
-      .select('*', { count: 'exact', head: true })
-      .eq('payment_status', 'pending')
-      .neq('status', 'cancelled'),
-    getStockRows(),
-    supabase
-      .from('orders')
-      .select('id, order_number, customer_name, total, status, payment_status, created_at')
-      .order('created_at', { ascending: false })
-      .limit(6),
-  ]);
+  const [recent, totalOrders, pendingOrders, toVerify, toCallVerify, codAdvanceRequired, stockRows, latest] =
+    await Promise.all([
+      ordersBetween(chartStart < monthStart ? chartStart : monthStart, today),
+      supabase.from('orders').select('*', { count: 'exact', head: true }),
+      supabase.from('orders').select('*', { count: 'exact', head: true }).eq('status', 'pending'),
+      supabase
+        .from('orders')
+        .select('*', { count: 'exact', head: true })
+        .eq('payment_status', 'pending')
+        .neq('status', 'cancelled'),
+      supabase
+        .from('orders')
+        .select('*', { count: 'exact', head: true })
+        .eq('needs_verification', true)
+        .neq('status', 'cancelled'),
+      getCodAdvanceRequired(),
+      getStockRows(),
+      supabase
+        .from('orders')
+        .select('id, order_number, customer_name, total, status, payment_status, created_at')
+        .order('created_at', { ascending: false })
+        .limit(6),
+    ]);
   type LatestOrder = {
     id: string;
     order_number: string;
@@ -73,6 +90,8 @@ export default async function AdminDashboardPage() {
     .filter((row) => row.stock <= LOW_STOCK)
     .sort((a, b) => a.stock - b.stock);
 
+  const callVerifyCount = toCallVerify.error ? 0 : (toCallVerify.count ?? 0);
+
   const stats = [
     { label: L('আজকের বিক্রি', "Today's sales"), value: formatPrice(salesToday, locale) },
     { label: L('এই মাসের বিক্রি', 'Sales this month'), value: formatPrice(salesMonth, locale) },
@@ -94,6 +113,12 @@ export default async function AdminDashboardPage() {
       highlight: (toVerify.count ?? 0) > 0,
     },
     {
+      label: L('কল করে যাচাই বাকি', 'Calls to verify'),
+      value: formatNumber(callVerifyCount, locale),
+      href: '/admin/orders?verify=1',
+      highlight: callVerifyCount > 0,
+    },
+    {
       label: L('কম স্টক', 'Low stock'),
       value: formatNumber(lowStock.length, locale),
       href: '/admin/stock?low=1',
@@ -103,9 +128,10 @@ export default async function AdminDashboardPage() {
 
   return (
     <>
+      <Notice params={notice} okText={L('সেভ হয়েছে।', 'Saved.')} />
       <h1 className="text-2xl font-bold">{t.admin.dashboard}</h1>
 
-      <ul className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-6">
+      <ul className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7">
         {stats.map((stat) => {
           const body = (
             <>
@@ -131,6 +157,33 @@ export default async function AdminDashboardPage() {
           );
         })}
       </ul>
+
+      <section className={`${card} mt-6 flex flex-wrap items-center justify-between gap-4 p-4`}>
+        <div>
+          <h2 className="font-semibold">
+            {L('COD ডেলিভারি চার্জ অগ্রিম', 'COD advance delivery charge')}
+          </h2>
+          <p className="mt-0.5 text-sm text-zinc-600">
+            {codAdvanceRequired
+              ? L(
+                  'চালু — COD অর্ডারে ডেলিভারি চার্জ অগ্রিম দিতে হবে।',
+                  'Required — COD orders must send the delivery charge in advance.',
+                )
+              : L(
+                  'ঐচ্ছিক — কাস্টমার চাইলে পুরো টাকা ডেলিভারিতে দিতে পারবে (যাচাই দরকার ট্যাগ হবে)।',
+                  'Optional — customers can pay everything on delivery (flagged for phone verification).',
+                )}
+          </p>
+        </div>
+        <form action={setCodAdvanceRequired}>
+          <input type="hidden" name="required" value={codAdvanceRequired ? '0' : '1'} />
+          <SubmitButton className={codAdvanceRequired ? 'btn-outline shrink-0' : 'btn-primary shrink-0'}>
+            {codAdvanceRequired
+              ? L('ঐচ্ছিক করুন (অফ)', 'Make optional (OFF)')
+              : L('বাধ্যতামূলক করুন (অন)', 'Require advance (ON)')}
+          </SubmitButton>
+        </form>
+      </section>
 
       <section className={`${card} mt-6 p-4`}>
         <h2 className="text-lg font-semibold">

@@ -196,14 +196,19 @@ export async function placeOrder(_prev: FormState, formData: FormData): Promise<
   const method = text(formData, 'payment_method') as PaymentMethod;
   const advanceVia = text(formData, 'advance_via') as PaymentMethod;
   const transactionId = text(formData, 'transaction_id');
+  // COD with everything paid on delivery (only if the admin allows it;
+  // the database checks the switch again and refuses otherwise).
+  const payLater = method === 'cod' && text(formData, 'cod_advance') === 'later';
 
   if (!name || !phone || !address) return { error: t.checkout.missing };
   if (!isValidBdPhone(phone)) return { error: t.checkout.invalidPhone };
   if (!AREAS.includes(area) || !METHODS.includes(method)) return { error: t.checkout.genericError };
-  if (method === 'cod' && advanceVia !== 'bkash' && advanceVia !== 'nagad') {
-    return { error: t.checkout.genericError };
+  if (!payLater) {
+    if (method === 'cod' && advanceVia !== 'bkash' && advanceVia !== 'nagad') {
+      return { error: t.checkout.genericError };
+    }
+    if (!transactionId) return { error: t.checkout.trxRequired };
   }
-  if (!transactionId) return { error: t.checkout.trxRequired };
 
   const cookieStore = await cookies();
   const couponCode = cookieStore.get(COUPON_COOKIE)?.value ?? null;
@@ -216,8 +221,8 @@ export async function placeOrder(_prev: FormState, formData: FormData): Promise<
     p_district: text(formData, 'district'),
     p_delivery_area: area,
     p_payment_method: method,
-    p_advance_via: method === 'cod' ? advanceVia : method,
-    p_transaction_id: transactionId,
+    p_advance_via: payLater ? null : method === 'cod' ? advanceVia : method,
+    p_transaction_id: payLater ? null : transactionId,
     p_coupon_code: couponCode,
     p_note: text(formData, 'note'),
   });
@@ -228,6 +233,7 @@ export async function placeOrder(_prev: FormState, formData: FormData): Promise<
       return { error: t.checkout.stockError };
     }
     if (message.includes('cart_empty')) return { error: t.checkout.cartEmpty };
+    if (message.includes('advance_required')) return { error: t.checkout.trxRequired };
     if (/invalid_coupon|coupon_min_order_not_met/.test(message)) {
       cookieStore.delete(COUPON_COOKIE);
       return { error: t.cart.couponInvalid };

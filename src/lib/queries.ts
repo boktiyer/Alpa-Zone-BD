@@ -196,6 +196,20 @@ export const getProductBySlug = cache(async (slug: string): Promise<ProductDetai
   return (data as ProductDetail | null) ?? null;
 });
 
+/**
+ * Admin switch: must COD orders send the delivery charge in advance?
+ * Defaults to true (the old rule) if the setting is missing or unreadable.
+ */
+export async function getCodAdvanceRequired(): Promise<boolean> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from('store_settings')
+    .select('cod_advance_required')
+    .maybeSingle();
+  if (error) return true;
+  return (data as { cod_advance_required: boolean } | null)?.cod_advance_required ?? true;
+}
+
 /** Main picture of a product: the primary one, otherwise the first by sort order. */
 export function primaryImage<T extends { is_primary: boolean; sort_order: number }>(
   images: T[],

@@ -341,6 +341,30 @@ export async function updateOrder(form: FormData) {
   done(path);
 }
 
+/** Customer confirmed by phone: clear the "needs verification" flag. */
+export async function markOrderVerified(form: FormData) {
+  const supabase = await requireAdmin();
+  const id = str(form, 'id');
+  if (!isId(id)) fail('/admin/orders', 'Invalid order.');
+  const path = `/admin/orders/${id}`;
+  const { error } = await supabase.from('orders').update({ needs_verification: false }).eq('id', id);
+  if (error) fail(path, dbMessage(error));
+  done(path);
+}
+
+/** Admin switch: must COD orders send the delivery charge in advance? */
+export async function setCodAdvanceRequired(form: FormData) {
+  const supabase = await requireAdmin();
+  const { error } = await supabase
+    .from('store_settings')
+    .update({ cod_advance_required: str(form, 'required') === '1', updated_at: new Date().toISOString() })
+    .eq('id', true);
+  if (error) {
+    fail('/admin', error.code === '42P01' ? 'Run supabase/19_optional_cod_advance.sql first.' : dbMessage(error));
+  }
+  done('/admin');
+}
+
 // ---------------------------------------------------------------------
 // Coupons
 // ---------------------------------------------------------------------

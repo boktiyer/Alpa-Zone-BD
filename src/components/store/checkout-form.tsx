@@ -20,16 +20,22 @@ export function CheckoutForm({
   defaults,
   subtotal,
   discount,
+  advanceRequired = true,
 }: {
   defaults: { name: string; phone: string; address: string; district: string };
   subtotal: number;
   discount: number;
+  /** Admin switch: false lets COD customers pay everything on delivery. */
+  advanceRequired?: boolean;
 }) {
   const { locale, t } = useI18n();
   const [state, formAction, pending] = useActionState<FormState, FormData>(placeOrder, null);
   const [area, setArea] = useState<DeliveryArea>('dhaka');
   const [method, setMethod] = useState<PaymentMethod>('cod');
   const [wallet, setWallet] = useState<Wallet>('bkash');
+  const [codAdvance, setCodAdvance] = useState<'now' | 'later'>('now');
+  // No advance at all: COD, admin allows it, and the customer chose "later".
+  const noAdvance = method === 'cod' && !advanceRequired && codAdvance === 'later';
 
   const charge = DELIVERY_CHARGE[area];
   const total = subtotal - discount + charge;
@@ -154,6 +160,41 @@ export function CheckoutForm({
             ))}
           </div>
 
+          {method === 'cod' && !advanceRequired && (
+            <fieldset className="mt-4">
+              <legend className="text-sm font-medium">{t.checkout.advanceChoice}</legend>
+              <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                {(['now', 'later'] as const).map((value) => (
+                  <label key={value} className={choice(codAdvance === value)}>
+                    <input
+                      type="radio"
+                      name="cod_advance"
+                      value={value}
+                      checked={codAdvance === value}
+                      onChange={() => setCodAdvance(value)}
+                      className="size-4 accent-brand"
+                    />
+                    <span>
+                      <span className="block font-medium">
+                        {value === 'now' ? t.checkout.advanceNow : t.checkout.advanceLater}
+                      </span>
+                      <span className="block text-sm text-zinc-600">
+                        {value === 'now' ? t.checkout.advanceNowHelp : t.checkout.advanceLaterHelp}
+                      </span>
+                    </span>
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+          )}
+
+          {noAdvance ? (
+            <p className="mt-4 rounded-xl border border-border bg-blush p-4 text-sm">
+              {t.checkout.dueOnDelivery}:{' '}
+              <strong className="text-brand">{formatPrice(total, locale)}</strong>
+              <span className="mt-1 block text-zinc-600">{t.checkout.advanceLaterHelp}</span>
+            </p>
+          ) : (
           <div className="mt-4 rounded-xl border-2 border-dashed border-gold bg-blush p-4">
             <h3 className="font-semibold">{t.checkout.payNow}</h3>
 
@@ -218,6 +259,7 @@ export function CheckoutForm({
               </span>
             </label>
           </div>
+          )}
         </section>
       </div>
 

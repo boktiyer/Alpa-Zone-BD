@@ -5,6 +5,7 @@ import { tr } from '@/i18n/config';
 import { formatNumber, formatPrice } from '@/lib/format';
 import { getCurrentProfile } from '@/lib/auth';
 import { cartIsValid, getAppliedCoupon, getCart } from '@/lib/cart';
+import { getCodAdvanceRequired } from '@/lib/queries';
 import { CheckoutForm } from '@/components/store/checkout-form';
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -13,10 +14,11 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function CheckoutPage() {
-  const [{ locale, t }, profile, cart] = await Promise.all([
+  const [{ locale, t }, profile, cart, advanceRequired] = await Promise.all([
     getI18n(),
     getCurrentProfile(),
     getCart(),
+    getCodAdvanceRequired(),
   ]);
   if (!profile) redirect('/login?next=/checkout');
   // Empty cart, or something in it is out of stock → back to the cart to fix it.
@@ -50,6 +52,7 @@ export default async function CheckoutPage() {
         <CheckoutForm
           subtotal={cart.subtotal}
           discount={coupon?.discount ?? 0}
+          advanceRequired={advanceRequired}
           defaults={{
             name: profile.full_name ?? '',
             phone: profile.phone ?? '',

@@ -20,13 +20,14 @@ type Row = Pick<
   | 'payment_status'
   | 'status'
   | 'transaction_id'
+  | 'needs_verification'
   | 'created_at'
 >;
 
 export default async function AdminOrdersPage({
   searchParams,
 }: {
-  searchParams: Promise<{ status?: string; payment?: string; q?: string; page?: string }>;
+  searchParams: Promise<{ status?: string; payment?: string; verify?: string; q?: string; page?: string }>;
 }) {
   const params = await searchParams;
   const { locale, t, L } = await getAdminI18n();
@@ -36,6 +37,7 @@ export default async function AdminOrdersPage({
     ? (params.status as OrderStatus)
     : undefined;
   const payment = params.payment === 'pending' ? ('pending' as PaymentStatus) : undefined;
+  const verify = params.verify === '1';
   // Letters (Bangla too), digits and dashes only, so the text is safe inside the filter.
   const q = (params.q ?? '')
     .replace(/[^\p{L}\p{M}\p{N}\s-]/gu, ' ')
@@ -44,28 +46,41 @@ export default async function AdminOrdersPage({
     .replace(/\s+/g, '%');
   const page = Math.max(1, Math.floor(Number(params.page)) || 1);
 
-  let query = supabase
-    .from('orders')
-    .select(
-      'id, order_number, customer_name, phone, total, payment_method, payment_status, status, transaction_id, created_at',
-      { count: 'exact' },
-    )
-    .order('created_at', { ascending: false });
-  if (status) query = query.eq('status', status);
-  if (payment) query = query.eq('payment_status', payment).neq('status', 'cancelled');
-  if (q) {
-    query = query.or(
-      `order_number.ilike.%${q}%,phone.ilike.%${q}%,transaction_id.ilike.%${q}%,customer_name.ilike.%${q}%`,
-    );
-  }
+  const baseCols =
+    'id, order_number, customer_name, phone, total, payment_method, payment_status, status, transaction_id, created_at';
+  const runQuery = (withVerifyCol: boolean) => {
+    let query = supabase
+      .from('orders')
+      .select(withVerifyCol ? `${baseCols}, needs_verification` : baseCols, { count: 'exact' })
+      .order('created_at', { ascending: false });
+    if (status) query = query.eq('status', status);
+    if (payment) query = query.eq('payment_status', payment).neq('status', 'cancelled');
+    if (verify && withVerifyCol) query = query.eq('needs_verification', true).neq('status', 'cancelled');
+    if (q) {
+      query = query.or(
+        `order_number.ilike.%${q}%,phone.ilike.%${q}%,transaction_id.ilike.%${q}%,customer_name.ilike.%${q}%`,
+      );
+    }
+    return query.range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1);
+  };
 
-  const { data, count, error } = await query.range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1);
+  let { data, count, error } = await runQuery(true);
+  // If supabase/19_optional_cod_advance.sql has not been run yet, fall back without needs_verification.
+  if (error?.code === '42703') {
+    if (verify) {
+      data = [];
+      count = 0;
+      error = null;
+    } else {
+      ({ data, count, error } = await runQuery(false));
+    }
+  }
   if (error && error.code !== 'PGRST103') console.error(`[admin] orders: ${error.message}`);
   const orders = (data as Row[] | null) ?? [];
   const pageCount = Math.max(1, Math.ceil((count ?? 0) / PAGE_SIZE));
 
   const href = (changes: Record<string, string | undefined>) => {
-    const next = { status, payment, q: q || undefined, ...changes };
+    const next = { status, payment, verify: verify ? '1' : undefined, q: q || undefined, ...changes };
     const search = new URLSearchParams(
       Object.entries(next).filter((entry): entry is [string, string] => Boolean(entry[1])),
     ).toString();
@@ -81,26 +96,39 @@ export default async function AdminOrdersPage({
       <PageTitle title={`${t.admin.orders} (${formatNumber(count ?? 0, locale)})`} />
 
       <div className="no-scrollbar mb-3 flex gap-2 overflow-x-auto">
-        <Link href={href({ status: undefined, payment: undefined })} className={tab(!status && !payment)}>
+        <Link
+          href={href({ status: undefined, payment: undefined, verify: undefined })}
+          className={tab(!status && !payment && !verify)}
+        >
           {L('সব', 'All')}
         </Link>
         {ORDER_STATUSES.map((value) => (
           <Link
             key={value}
-            href={href({ status: value, payment: undefined })}
+            href={href({ status: value, payment: undefined, verify: undefined })}
             className={tab(status === value)}
           >
             {t.orderStatus[value]}
           </Link>
         ))}
-        <Link href={href({ status: undefined, payment: 'pending' })} className={tab(Boolean(payment))}>
+        <Link
+          href={href({ status: undefined, payment: 'pending', verify: undefined })}
+          className={tab(Boolean(payment))}
+        >
           {L('পেমেন্ট যাচাই বাকি', 'Payment to verify')}
+        </Link>
+        <Link
+          href={href({ status: undefined, payment: undefined, verify: '1' })}
+          className={tab(verify)}
+        >
+          {L('কল করে যাচাই দরকার', 'Call to verify')}
         </Link>
       </div>
 
       <form className="mb-4 flex max-w-md gap-2">
         {status && <input type="hidden" name="status" value={status} />}
         {payment && <input type="hidden" name="payment" value={payment} />}
+        {verify && <input type="hidden" name="verify" value="1" />}
         <input
           type="search"
           name="q"
@@ -139,6 +167,13 @@ export default async function AdminOrdersPage({
                     >
                       {order.order_number}
                     </Link>
+                    {order.needs_verification && order.status !== 'cancelled' && (
+                      <span className="mt-1 block">
+                        <span className="inline-block rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-900">
+                          {L('যাচাই দরকার', 'Needs verification')}
+                        </span>
+                      </span>
+                    )}
                   </td>
                   <td className={td}>
                     {order.customer_name}
@@ -153,7 +188,7 @@ export default async function AdminOrdersPage({
                       </Badge>
                     </span>
                   </td>
-                  <td className={`${td} font-mono text-xs`}>{order.transaction_id}</td>
+                  <td className={`${td} font-mono text-xs`}>{order.transaction_id || '—'}</td>
                   <td className={td}>
                     <Badge status={order.status}>{t.orderStatus[order.status]}</Badge>
                   </td>

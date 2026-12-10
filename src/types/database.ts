@@ -149,6 +149,8 @@ export interface Order {
   advance_amount: number;
   transaction_id: string | null;
   payment_status: PaymentStatus;
+  /** COD order placed without an advance: call the customer before shipping. */
+  needs_verification?: boolean;
   created_at: string;
   updated_at: string;
 }

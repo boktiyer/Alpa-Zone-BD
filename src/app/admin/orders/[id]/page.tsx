@@ -5,7 +5,7 @@ import { site } from '@/config/site';
 import { getAdminI18n, requireAdmin } from '@/lib/admin';
 import { formatDateTime, formatNumber, formatPrice } from '@/lib/format';
 import { ORDER_STATUSES, type Order, type OrderItem, type PaymentStatus } from '@/types/database';
-import { updateOrder } from '@/app/admin/actions';
+import { markOrderVerified, updateOrder } from '@/app/admin/actions';
 import { ConfirmButton, PrintButton, SubmitButton } from '@/components/admin/client';
 import { Badge, card, Notice, td, th } from '@/components/admin/ui';
 
@@ -33,6 +33,8 @@ export default async function AdminOrderPage({ params, searchParams }: Props) {
   const order = data as Order & { order_items: OrderItem[] };
   const due = Math.max(0, order.total - (order.advance_amount ?? 0));
   const locked = order.status === 'cancelled';
+  const noAdvanceCod =
+    order.payment_method === 'cod' && !order.transaction_id && (order.advance_amount ?? 0) === 0;
 
   return (
     <>
@@ -150,6 +152,32 @@ export default async function AdminOrderPage({ params, searchParams }: Props) {
         </article>
 
         <aside className="space-y-4 print:hidden">
+          {order.needs_verification && !locked && (
+            <section className="rounded-xl border border-amber-300 bg-amber-50 p-4">
+              <h2 className="font-semibold text-amber-950">
+                {L('কল করে যাচাই করুন', 'Call to verify order')}
+              </h2>
+              <p className="mt-1 text-xs text-amber-900">
+                {L(
+                  'এই COD অর্ডারে কোনো অগ্রিম নেওয়া হয়নি। পাঠানোর আগে কাস্টমারকে ফোন করে অর্ডারটি নিশ্চিত করুন।',
+                  'No advance was taken on this COD order. Call the customer to confirm before shipping.',
+                )}
+              </p>
+              <a
+                href={`tel:${order.phone}`}
+                className="mt-2 inline-block font-bold text-brand hover:underline"
+              >
+                {order.phone}
+              </a>
+              <form action={markOrderVerified} className="mt-3">
+                <input type="hidden" name="id" value={order.id} />
+                <SubmitButton className="btn-primary w-full">
+                  ✓ {L('ফোনে কনফার্ম করেছি', 'Confirmed by phone')}
+                </SubmitButton>
+              </form>
+            </section>
+          )}
+
           <section className={`${card} p-4`}>
             <h2 className="font-semibold">{L('পেমেন্ট যাচাই', 'Verify payment')}</h2>
             <dl className="mt-2 space-y-1 text-sm">
@@ -169,10 +197,15 @@ export default async function AdminOrderPage({ params, searchParams }: Props) {
               </div>
             </dl>
             <p className="mt-2 text-xs text-zinc-600">
-              {L(
-                'বিকাশ/নগদ অ্যাপে এই TrxID ও টাকার পরিমাণ মিলিয়ে দেখুন, তারপর "Paid" করুন।',
-                'Check this TrxID and amount in your bKash/Nagad app, then mark it paid.',
-              )}
+              {noAdvanceCod
+                ? L(
+                    'অগ্রিম নেই — ডেলিভারির সময় পুরো টাকা সংগ্রহ করা হবে।',
+                    'No advance — full amount to be collected on delivery.',
+                  )
+                : L(
+                    'বিকাশ/নগদ অ্যাপে এই TrxID ও টাকার পরিমাণ মিলিয়ে দেখুন, তারপর "Paid" করুন।',
+                    'Check this TrxID and amount in your bKash/Nagad app, then mark it paid.',
+                  )}
             </p>
 
             {order.payment_status !== 'paid' && (
