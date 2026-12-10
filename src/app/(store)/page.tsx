@@ -6,6 +6,7 @@ import { getBanners, getCategories, getCategoryCovers, listProducts } from '@/li
 import { categoryPath } from '@/lib/category-url';
 import { reviews, site } from '@/config/site';
 import { BannerSlider } from '@/components/store/banner-slider';
+import { Hero } from '@/components/store/hero';
 import { ProductGrid } from '@/components/store/product-card';
 import { Reveal } from '@/components/reveal';
 import { CashIcon, CheckIcon, ReturnIcon, StarIcon, TruckIcon, WhatsAppIcon } from '@/components/icons';
@@ -91,37 +92,16 @@ export default async function HomePage() {
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }}
       />
 
-      {banners.length > 0 ? (
-        <>
-          {/* The banners are pictures, so the page title is given here for search engines and screen readers. */}
-          <h1 className="sr-only">
-            {t.brand} — {t.tagline}
-          </h1>
-          <BannerSlider banners={banners} />
-        </>
-      ) : (
-        // No active banners: a simple brand hero instead of an empty top.
-        <section className="container-page pt-4">
-          <div className="relative overflow-hidden rounded-2xl bg-brand-dark px-6 py-14 text-center text-white sm:py-20">
-            <span
-              aria-hidden
-              className="absolute inset-0 bg-[radial-gradient(circle_at_30%_20%,rgb(211_177_123/0.25),transparent_55%)]"
-            />
-            <div className="relative">
-              <span className="text-xs font-semibold uppercase tracking-[0.3em] text-gold">
-                {t.home.heroEyebrow}
-              </span>
-              <h1 className="mt-3 text-4xl font-bold sm:text-6xl">{t.tagline}</h1>
-              <p className="mx-auto mt-4 max-w-xl text-white/85 sm:text-lg">{t.home.heroText}</p>
-              <Link href="/products" className="btn-secondary mt-6">
-                {t.home.shopNow}
-              </Link>
-            </div>
-          </div>
-        </section>
-      )}
+      <Hero
+        locale={locale}
+        kicker={t.home.heroKicker}
+        description={t.home.heroDescription}
+        shopNow={t.home.shopNow}
+        explore={t.home.exploreCollection}
+        points={t.home.heroPoints}
+      />
 
-      <section className="container-page pt-12">
+      <section id="collections" className="container-page scroll-mt-24 pt-12">
         <span className={eyebrow}>{t.home.eyebrowCollection}</span>
         <h2 className={heading}>{t.home.shopByCategory}</h2>
 
@@ -167,6 +147,13 @@ export default async function HomePage() {
           </ul>
         )}
       </section>
+
+      {/* Admin-managed banners (offers / featured collections) below the hero. */}
+      {banners.length > 0 && (
+        <div className="pt-8">
+          <BannerSlider banners={banners} />
+        </div>
+      )}
 
       {/* Custom Jersey promo — leads to /custom-jersey */}
       <Reveal as="section" className="container-page pt-14">

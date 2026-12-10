@@ -9,16 +9,16 @@
   /* ALPA ZONE BD palette — "Style Beyond Ordinary"
      Deep Burgundy #35101C · Primary Maroon #6D0F2B · Champagne Gold #D3B17B
      Warm Ivory #F8F5F0 · White #FFFFFF · Charcoal #292526 · Soft Beige #E9E0D7 */
-  --color-brand: #6d0f2b; /* Primary Maroon */
-  --color-brand-dark: #35101c; /* Deep Burgundy */
-  --color-brand-soft: #8e1b3f;
+  --color-brand: #7d0007; /* Official Alpa Zone BD Maroon */
+  --color-brand-dark: #4f0004; /* hover / pressed maroon */
+  --color-brand-soft: #9c1a20;
 
   /* Surfaces */
   --color-ivory: #ffffff; /* header, phone menu, bottom bar */
-  --color-page: #f8f5f0; /* Warm Ivory page background */
-  --color-blush: #f2ebe3; /* soft panels, skeletons (between ivory and beige) */
+  --color-page: #ffffff; /* clean white page background */
+  --color-blush: #f5f1ee; /* Warm Beige: section backgrounds, skeletons */
   --color-beige: #e9e0d7; /* Soft Beige */
-  --color-footer: #35101c; /* footer, admin bar */
+  --color-footer: #222222; /* Charcoal footer, admin bar */
   --color-border: #e9e0d7;
   --color-border-strong: #a99887; /* form inputs: visible edge (3:1) */
 
@@ -29,7 +29,7 @@
   --color-whatsapp: #25d366;
 
   /* Text */
-  --color-ink: #292526; /* Charcoal */
+  --color-ink: #222222; /* Charcoal */
   --color-paper: #ffffff;
 
   /* Body: DM Sans for English. DM Sans has no Bangla letters, so the browser
@@ -345,6 +345,21 @@
   .no-scrollbar::-webkit-scrollbar {
     display: none;
   }
+}
+
+/* Hero text: one light CSS rise on first paint (no JS). */
+@keyframes hero-rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.hero-rise {
+  animation: hero-rise 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 /* People who asked their device for less motion get none. */

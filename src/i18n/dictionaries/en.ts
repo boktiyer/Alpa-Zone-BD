@@ -39,6 +39,11 @@ const en = {
       'Send only the delivery charge by bKash/Nagad; pay for the product when the parcel reaches you.',
     heroEyebrow: 'Alpa Zone BD',
     heroText: 'Clothing and fashion accessories for women, men and kids — delivered all over Bangladesh.',
+    heroKicker: 'New Season Collection',
+    heroDescription:
+      'Trendy fashion, premium quality and everyday comfort. Discover your style with Alpa Zone BD.',
+    exploreCollection: 'Explore collection',
+    heroPoints: 'Cash on delivery · bKash & Nagad · Delivery all over Bangladesh',
     eyebrowCollection: 'Collections',
     eyebrowLatest: 'Just in',
     eyebrowOffers: 'Offers',
