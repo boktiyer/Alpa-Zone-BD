@@ -158,9 +158,25 @@ export async function Footer() {
       </div>
 
       <div className="border-t border-white/10">
-        <p className="container-page py-4 text-center text-xs text-white/60">
-          © {new Date().getFullYear()} Alpa Zone BD. {t.footer.rights}
-        </p>
+        <div className="container-page flex flex-col items-center justify-center gap-1 py-4 text-center text-xs text-white/60 sm:flex-row sm:gap-2">
+          <span>
+            © {new Date().getFullYear()} Alpa Zone BD. {t.footer.rights}
+          </span>
+          <span aria-hidden className="hidden sm:inline">
+            ·
+          </span>
+          <span>
+            {locale === 'bn' ? 'ডেভেলপার:' : 'Developed by'}{' '}
+            <a
+              href="https://boktiyer-hossen-portfolio.vercel.app/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-medium text-gold transition-colors hover:underline"
+            >
+              Boktiyer Hossen
+            </a>
+          </span>
+        </div>
       </div>
     </footer>
   );

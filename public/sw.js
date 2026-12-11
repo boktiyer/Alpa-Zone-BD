@@ -4,7 +4,7 @@
 // - Build files (/_next/static) are cached; pictures and fonts are cached and
 //   refreshed in the background.
 // Change VERSION to throw away every old cache on the next visit.
-const VERSION = 'v1';
+const VERSION = 'v2';
 const STATIC_CACHE = `alpa-static-${VERSION}`;
 const IMAGE_CACHE = `alpa-images-${VERSION}`;
 const OFFLINE_URL = '/offline.html';
