@@ -22,7 +22,10 @@ export const BRAND_ALTERNATE_NAMES = [
 export function getSiteUrl(): string {
   const raw = process.env.NEXT_PUBLIC_SITE_URL?.trim().replace(/\/$/, '');
   if (!raw) return DEFAULT_SITE_URL;
-  if (process.env.NODE_ENV === 'production' && /^https?:\/\/localhost(?::\d+)?$/i.test(raw)) {
+  if (
+    process.env.NODE_ENV === 'production' &&
+    /^https?:\/\/(localhost(?::\d+)?|[^/]+\.vercel\.app)$/i.test(raw)
+  ) {
     return DEFAULT_SITE_URL;
   }
   return raw;
