@@ -2,18 +2,50 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { getI18n } from '@/i18n/server';
 import { formatPrice } from '@/lib/format';
+import {
+  absoluteUrl,
+  buildBreadcrumbSchema,
+  getSiteUrl,
+  serializeJsonLd,
+} from '@/lib/seo';
 import { CheckIcon, TruckIcon, WhatsAppIcon } from '@/components/icons';
 import { designs, fabrics, jerseyCopy } from './data';
 import { JerseyBuilder } from './jersey-builder';
 
 export async function generateMetadata(): Promise<Metadata> {
-  const { locale } = await getI18n();
+  const { locale, t } = await getI18n();
   const copy = jerseyCopy(locale);
+  const title =
+    locale === 'bn'
+      ? 'কাস্টম টিম জার্সি বাংলাদেশ — সাবলিমেশন জার্সি'
+      : 'Custom Team Jersey Bangladesh — Full Sublimation';
+  const description = `${copy.tagline} ${copy.intro}`;
+
   return {
-    title: copy.title,
-    description: `${copy.tagline} ${copy.intro}`,
+    title,
+    description,
+    keywords: [
+      'Custom Jersey Bangladesh',
+      'Team Jersey BD',
+      'Sublimation Jersey Bangladesh',
+      'কাস্টম জার্সি',
+      'টিম জার্সি বাংলাদেশ',
+      t.brand,
+    ],
     alternates: { canonical: '/custom-jersey' },
-    openGraph: { images: [designs[0].src] },
+    openGraph: {
+      title: `${title} | ${t.brand}`,
+      description,
+      type: 'website',
+      url: '/custom-jersey',
+      images: [designs[0].src],
+    },
+    twitter: {
+      card: 'summary_large_image',
+      title: `${title} | ${t.brand}`,
+      description,
+      images: [designs[0].src],
+    },
   };
 }
 
@@ -23,9 +55,52 @@ export default async function CustomJerseyPage() {
   const { locale, t } = await getI18n();
   const copy = jerseyCopy(locale);
   const price = (amount: number) => formatPrice(amount, locale);
+  const allPrices = fabrics.flatMap((f) => [
+    f.prices.round.half,
+    f.prices.round.full,
+    f.prices.polo.half,
+    f.prices.polo.full,
+  ]);
+  const lowPrice = Math.min(...allPrices);
+  const highPrice = Math.max(...allPrices);
+  const siteUrl = getSiteUrl();
+
+  const jsonLd = {
+    '@context': 'https://schema.org',
+    '@graph': [
+      {
+        '@type': 'Product',
+        name: locale === 'bn' ? 'কাস্টম টিম জার্সি — Alpa Zone BD' : 'Custom Team Jersey — Alpa Zone BD',
+        description: copy.intro,
+        url: absoluteUrl('/custom-jersey'),
+        brand: { '@type': 'Brand', name: t.brand },
+        image: designs.slice(0, 4).map((d) => absoluteUrl(d.src)),
+        offers: {
+          '@type': 'AggregateOffer',
+          url: absoluteUrl('/custom-jersey'),
+          priceCurrency: 'BDT',
+          lowPrice,
+          highPrice,
+          availability: 'https://schema.org/InStock',
+          seller: { '@id': `${siteUrl}/#organization` },
+        },
+      },
+      buildBreadcrumbSchema(
+        [
+          { name: t.nav.home, path: '/' },
+          { name: t.nav.customJersey, path: '/custom-jersey' },
+        ],
+        false,
+      ),
+    ],
+  };
 
   return (
     <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }}
+      />
       {/* ---- Hero ---- */}
       <section className="bg-brand-dark text-white">
         <div className="container-page py-10 sm:py-14">

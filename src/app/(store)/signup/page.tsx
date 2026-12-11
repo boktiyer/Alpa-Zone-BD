@@ -4,7 +4,7 @@ import { AuthForm } from '@/components/auth-form';
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getI18n();
-  return { title: t.nav.signup };
+  return { title: t.nav.signup, robots: { index: false, follow: false } };
 }
 
 export default function SignupPage() {

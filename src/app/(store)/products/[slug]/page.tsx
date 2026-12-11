@@ -6,33 +6,83 @@ import { getI18n } from '@/i18n/server';
 import { tr } from '@/i18n/config';
 import { formatPrice } from '@/lib/format';
 import { getWishlistIds } from '@/lib/cart';
-import { getProductBySlug } from '@/lib/queries';
+import { getCategories, getProductBySlug, primaryImage } from '@/lib/queries';
+import {
+  absoluteUrl,
+  buildBreadcrumbSchema,
+  buildReturnPolicySchema,
+  buildShippingDetailsSchema,
+  cleanMetaText,
+  getSiteUrl,
+  serializeJsonLd,
+} from '@/lib/seo';
 import { DELIVERY_CHARGE } from '@/types/database';
 import { ProductGallery } from '@/components/store/product-gallery';
 import { ProductPurchase } from '@/components/store/product-purchase';
 
 type Props = { params: Promise<{ slug: string }> };
 
-const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000').replace(/\/$/, '');
+function productFallbackDescription(
+  name: string,
+  categoryName: string,
+  priceText: string,
+  locale: 'bn' | 'en',
+) {
+  if (locale === 'bn') {
+    return cleanMetaText(
+      `${name}${categoryName ? ` (${categoryName})` : ''} — দাম ${priceText}। Alpa Zone BD থেকে অর্ডার করুন, সারা বাংলাদেশে ক্যাশ অন ডেলিভারি।`,
+      158,
+    );
+  }
+  return cleanMetaText(
+    `Buy ${name}${categoryName ? ` (${categoryName})` : ''} for ${priceText} at Alpa Zone BD. Nationwide delivery & Cash on Delivery in Bangladesh.`,
+    158,
+  );
+}
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
-  const [{ locale }, product] = await Promise.all([getI18n(), getProductBySlug(slug)]);
+  const [{ locale, t }, product] = await Promise.all([getI18n(), getProductBySlug(slug)]);
   if (!product) return {};
 
   const title = tr(product, 'name', locale);
-  const description = tr(product, 'description', locale).slice(0, 160) || undefined;
-  const image = product.product_images.find((item) => item.is_primary) ?? product.product_images[0];
+  const categoryName = product.categories ? tr(product.categories, 'name', locale) : '';
+  const variants = product.product_variants.filter((variant) => variant.is_active);
+  const prices = variants.length > 0 ? variants.map((variant) => variant.price ?? product.price) : [product.price];
+  const lowPrice = Math.min(...prices);
+  const priceText = formatPrice(lowPrice, locale);
+
+  const cleanedDesc = cleanMetaText(tr(product, 'description', locale), 158);
+  const description =
+    cleanedDesc.length >= 40
+      ? cleanedDesc
+      : productFallbackDescription(title, categoryName, priceText, locale);
+
+  const image = primaryImage(product.product_images);
+  const canonical = `/products/${product.slug}`;
+  const keywords = [
+    title,
+    ...(categoryName ? [categoryName, `${categoryName} Bangladesh`] : []),
+    `${title} Bangladesh`,
+    t.brand,
+  ];
 
   return {
     title,
     description,
-    alternates: { canonical: `/products/${product.slug}` },
+    keywords,
+    alternates: { canonical },
     openGraph: {
-      title,
+      title: `${title} | ${t.brand}`,
       description,
       type: 'website',
-      url: `/products/${product.slug}`,
+      url: canonical,
+      images: image ? [{ url: image.url, alt: image.alt || `${title} — ${t.brand}` }] : undefined,
+    },
+    twitter: {
+      card: 'summary_large_image',
+      title: `${title} | ${t.brand}`,
+      description,
       images: image ? [image.url] : undefined,
     },
   };
@@ -40,20 +90,26 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function ProductPage({ params }: Props) {
   const { slug } = await params;
-  const [{ locale, t }, product, wishlistIds] = await Promise.all([
+  const [{ locale, t }, product, categories, wishlistIds] = await Promise.all([
     getI18n(),
     getProductBySlug(slug),
+    getCategories(),
     getWishlistIds(),
   ]);
   if (!product) notFound();
 
   const name = tr(product, 'name', locale);
   const description = tr(product, 'description', locale);
+  const categoryName = product.categories ? tr(product.categories, 'name', locale) : '';
+  const parentCategory = product.categories
+    ? categories.find((item) => item.id === categories.find((c) => c.id === product.categories?.id)?.parent_id)
+    : undefined;
+
   const images = [...product.product_images].sort(
     (a, b) => Number(b.is_primary) - Number(a.is_primary) || a.sort_order - b.sort_order,
   );
   const variants = product.product_variants.filter((variant) => variant.is_active);
-  const productUrl = `${siteUrl}/products/${product.slug}`;
+  const productUrl = absoluteUrl(`/products/${product.slug}`);
   const inStock =
     variants.length > 0 ? variants.some((variant) => variant.stock > 0) : product.stock > 0;
 
@@ -63,36 +119,67 @@ export default async function ProductPage({ params }: Props) {
   const lowPrice = Math.min(...prices);
   const highPrice = Math.max(...prices);
   const availability = inStock ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock';
+  const colors = [...new Set(variants.map((v) => v.color?.trim()).filter((v): v is string => Boolean(v)))];
+  const sizes = [...new Set(variants.map((v) => v.size?.trim()).filter((v): v is string => Boolean(v)))];
+  const siteUrl = getSiteUrl();
+
+  const sharedOfferFields = {
+    url: productUrl,
+    priceCurrency: 'BDT',
+    availability,
+    itemCondition: 'https://schema.org/NewCondition',
+    seller: { '@id': `${siteUrl}/#organization` },
+    shippingDetails: buildShippingDetailsSchema(),
+    hasMerchantReturnPolicy: buildReturnPolicySchema(),
+  };
+
+  const breadcrumbItems = [
+    { name: t.nav.home, path: '/' },
+    ...(parentCategory
+      ? [{ name: tr(parentCategory, 'name', locale), path: categoryPath(parentCategory.slug) }]
+      : []),
+    ...(product.categories
+      ? [{ name: categoryName, path: categoryPath(product.categories.slug) }]
+      : []),
+    { name, path: `/products/${product.slug}` },
+  ];
+
   const jsonLd = {
     '@context': 'https://schema.org',
-    '@type': 'Product',
-    name,
-    description: description || undefined,
-    sku: product.sku || undefined,
-    brand: { '@type': 'Brand', name: t.brand },
-    category: product.categories ? tr(product.categories, 'name', locale) : undefined,
-    image: images.map((image) =>
-      image.url.startsWith('http') ? image.url : `${siteUrl}${image.url}`,
-    ),
-    offers:
-      lowPrice === highPrice
-        ? { '@type': 'Offer', url: productUrl, priceCurrency: 'BDT', price: lowPrice, availability }
-        : {
-            '@type': 'AggregateOffer',
-            url: productUrl,
-            priceCurrency: 'BDT',
-            lowPrice,
-            highPrice,
-            offerCount: variants.length,
-            availability,
-          },
+    '@graph': [
+      {
+        '@type': 'Product',
+        name,
+        description:
+          cleanMetaText(description, 500) ||
+          productFallbackDescription(name, categoryName, formatPrice(lowPrice, locale), locale),
+        url: productUrl,
+        sku: product.sku || undefined,
+        brand: { '@type': 'Brand', name: t.brand },
+        category: categoryName || undefined,
+        image: images.map((image) => absoluteUrl(image.url)),
+        ...(colors.length === 1 ? { color: colors[0] } : colors.length > 1 ? { color: colors } : {}),
+        ...(sizes.length === 1 ? { size: sizes[0] } : sizes.length > 1 ? { size: sizes } : {}),
+        offers:
+          lowPrice === highPrice
+            ? { '@type': 'Offer', price: lowPrice, ...sharedOfferFields }
+            : {
+                '@type': 'AggregateOffer',
+                lowPrice,
+                highPrice,
+                offerCount: variants.length,
+                ...sharedOfferFields,
+              },
+      },
+      buildBreadcrumbSchema(breadcrumbItems, false),
+    ],
   };
 
   return (
     <div className="container-page pt-6">
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }}
+        dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }}
       />
 
       <nav aria-label="Breadcrumb" className="text-sm text-zinc-500">

@@ -52,7 +52,7 @@ export function ProductCard({
           {image && (
             <Image
               src={image.url}
-              alt={image.alt || name}
+              alt={image.alt || `${name} — ${t.brand}`}
               fill
               sizes="(min-width: 1280px) 300px, (min-width: 1024px) 25vw, (min-width: 640px) 33vw, 50vw"
               className="object-cover transition-transform duration-700 ease-soft group-hover:scale-[1.06]"

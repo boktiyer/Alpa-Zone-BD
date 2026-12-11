@@ -2,7 +2,7 @@ const en = {
   brand: 'Alpa Zone BD',
   tagline: 'Style Beyond Ordinary',
   metaDescription:
-    'Alpa Zone BD — clothing and fashion accessories for women, men and kids. Delivery all over Bangladesh, Cash on Delivery, bKash and Nagad.',
+    'Alpa Zone BD — Online shopping & clothing fashion store in Bangladesh for men, women & kids. T-shirts, hoodies, shirts, watches & Cash on Delivery.',
   topbar: 'Delivery all over Bangladesh · Dhaka ৳60 · Outside Dhaka ৳120 · Cash on Delivery',
   nav: {
     home: 'Home',

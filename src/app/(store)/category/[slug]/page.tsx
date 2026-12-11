@@ -6,6 +6,13 @@ import { getI18n } from '@/i18n/server';
 import { tr } from '@/i18n/config';
 import { categoryHasProducts, getCategories, getStockedCategoryIds } from '@/lib/queries';
 import { whatsappLink } from '@/config/site';
+import {
+  absoluteUrl,
+  buildBreadcrumbSchema,
+  getCategorySeo,
+  getSiteUrl,
+  serializeJsonLd,
+} from '@/lib/seo';
 import { WhatsAppIcon } from '@/components/icons';
 import { ProductListing, type ListingSearchParams } from '@/components/store/product-listing';
 
@@ -14,11 +21,37 @@ type Props = {
   searchParams: Promise<ListingSearchParams>;
 };
 
-export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const { slug } = await params;
-  const [{ locale }, categories] = await Promise.all([getI18n(), getCategories()]);
+export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
+  const [{ slug }, query] = await Promise.all([params, searchParams]);
+  const [{ locale, t }, categories] = await Promise.all([getI18n(), getCategories()]);
   const category = categories.find((item) => categorySlugCandidates(slug).includes(item.slug));
-  return category ? { title: tr(category, 'name', locale) } : {};
+  if (!category) return {};
+
+  const parent = categories.find((item) => item.id === category.parent_id);
+  const seo = getCategorySeo(category, parent, locale);
+  const canonical = categoryPath(category.slug);
+  const ogImage = category.image_url || '/brand/logo-wide.jpg';
+
+  return {
+    title: seo.title,
+    description: seo.description,
+    keywords: seo.keywords,
+    alternates: { canonical },
+    openGraph: {
+      title: `${seo.title} | ${t.brand}`,
+      description: seo.description,
+      type: 'website',
+      url: canonical,
+      images: [ogImage],
+    },
+    twitter: {
+      card: 'summary_large_image',
+      title: `${seo.title} | ${t.brand}`,
+      description: seo.description,
+      images: [ogImage],
+    },
+    robots: Object.keys(query).length > 0 ? { index: false, follow: true } : undefined,
+  };
 }
 
 export default async function CategoryPage({ params, searchParams }: Props) {
@@ -37,9 +70,37 @@ export default async function CategoryPage({ params, searchParams }: Props) {
   // A section with no products yet shows "Coming soon" until the first one is added.
   const comingSoon = !categoryHasProducts(categories, category.id, stocked);
   const name = tr(category, 'name', locale);
+  const seo = getCategorySeo(category, parent, locale);
+  const canonical = categoryPath(category.slug);
+  const siteUrl = getSiteUrl();
+
+  const breadcrumbItems = [
+    { name: t.nav.home, path: '/' },
+    ...(parent ? [{ name: tr(parent, 'name', locale), path: categoryPath(parent.slug) }] : []),
+    { name, path: canonical },
+  ];
+
+  const jsonLd = {
+    '@context': 'https://schema.org',
+    '@graph': [
+      {
+        '@type': 'CollectionPage',
+        name,
+        description: seo.description,
+        url: absoluteUrl(canonical),
+        isPartOf: { '@id': `${siteUrl}/#website` },
+      },
+      buildBreadcrumbSchema(breadcrumbItems, false),
+    ],
+  };
 
   return (
     <div className="container-page pt-6">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }}
+      />
+
       <nav aria-label="Breadcrumb" className="text-sm text-zinc-500">
         <Link href="/" className="hover:text-brand">
           {t.nav.home}

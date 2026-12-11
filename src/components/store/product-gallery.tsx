@@ -17,7 +17,7 @@ export function ProductGallery({ images, name }: { images: GalleryImage[]; name:
           <Image
             key={main.id}
             src={main.url}
-            alt={main.alt || name}
+            alt={main.alt || `${name} — Alpa Zone BD`}
             fill
             priority
             sizes="(min-width: 768px) 50vw, 100vw"

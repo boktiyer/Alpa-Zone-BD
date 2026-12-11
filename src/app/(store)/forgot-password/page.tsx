@@ -4,7 +4,7 @@ import { ForgotPasswordForm } from '@/components/password-forms';
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getI18n();
-  return { title: t.auth.forgotTitle };
+  return { title: t.auth.forgotTitle, robots: { index: false, follow: false } };
 }
 
 export default function ForgotPasswordPage() {

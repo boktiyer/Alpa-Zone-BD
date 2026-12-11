@@ -1,4 +1,4 @@
-﻿'use client';
+'use client';
 
 import Image from 'next/image';
 import Link from 'next/link';
@@ -55,6 +55,14 @@ export function BannerSlider({ banners }: { banners: Banner[] }) {
           {banners.map((banner, index) => {
             const title = tr(banner, 'title', locale);
             const subtitle = tr(banner, 'subtitle', locale);
+            const fallbackAlt =
+              locale === 'bn'
+                ? 'Alpa Zone BD ফ্যাশন কালেকশন ব্যানার'
+                : 'Alpa Zone BD fashion collection banner';
+            const linkLabel = banner.link_url
+              ? banner.link_url.replace(/^\/category\//, '').replace(/[-/]+/g, ' ').trim()
+              : '';
+            const bannerAlt = title || (linkLabel ? `Alpa Zone BD — ${linkLabel}` : fallbackAlt);
 
             // A banner without a title is finished artwork (its text is part of
             // the picture): show all of it, undarkened, and make it one big link.
@@ -71,7 +79,7 @@ export function BannerSlider({ banners }: { banners: Banner[] }) {
                   />
                   <Image
                     src={banner.image_url}
-                    alt=""
+                    alt={bannerAlt}
                     fill
                     sizes="(min-width: 1280px) 1248px, 100vw"
                     className="object-contain"
@@ -103,7 +111,7 @@ export function BannerSlider({ banners }: { banners: Banner[] }) {
               >
                 <Image
                   src={banner.image_url}
-                  alt=""
+                  alt={bannerAlt}
                   fill
                   sizes="(min-width: 1280px) 1248px, 100vw"
                   className="object-cover"

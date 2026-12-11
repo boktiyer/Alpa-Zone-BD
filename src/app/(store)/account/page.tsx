@@ -8,7 +8,7 @@ import { ProfileForm } from '@/components/profile-form';
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getI18n();
-  return { title: t.account.title };
+  return { title: t.account.title, robots: { index: false, follow: false } };
 }
 
 export default async function AccountPage() {

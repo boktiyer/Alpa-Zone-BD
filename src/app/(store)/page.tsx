@@ -1,10 +1,17 @@
+import type { Metadata } from 'next';
 import Image from 'next/image';
 import Link from 'next/link';
 import { getI18n } from '@/i18n/server';
 import { tr } from '@/i18n/config';
 import { getBanners, getCategories, getCategoryCovers, listProducts } from '@/lib/queries';
 import { categoryPath } from '@/lib/category-url';
-import { reviews, site } from '@/config/site';
+import { reviews } from '@/config/site';
+import {
+  buildOnlineStoreSchema,
+  buildOrganizationSchema,
+  buildWebSiteSchema,
+  serializeJsonLd,
+} from '@/lib/seo';
 import { BannerSlider } from '@/components/store/banner-slider';
 import { Hero } from '@/components/store/hero';
 import { ProductGrid } from '@/components/store/product-card';
@@ -13,6 +20,42 @@ import { CashIcon, CheckIcon, ReturnIcon, StarIcon, TruckIcon, WhatsAppIcon } fr
 import { formatPrice } from '@/lib/format';
 import { designs, fabrics, jerseyCopy } from './custom-jersey/data';
 import type { ProductCardData } from '@/types/database';
+
+export async function generateMetadata(): Promise<Metadata> {
+  const { locale } = await getI18n();
+  const title =
+    locale === 'bn'
+      ? 'Alpa Zone BD | অনলাইন শপিং বাংলাদেশ — ছেলেদের, মেয়েদের ও শিশুদের পোশাক'
+      : 'Alpa Zone BD | Online Shopping Bangladesh — Fashion & Clothing Store';
+  const description =
+    locale === 'bn'
+      ? 'Alpa Zone BD (আলপা জোন বিডি) — বাংলাদেশের বিশ্বস্ত অনলাইন শপিং ও ফ্যাশন শপ। ছেলেদের টি-শার্ট, হুডি, পোলো, পাঞ্জাবি, মেয়েদের পোশাক, শিশুদের পোশাক ও ঘড়ি কিনুন ক্যাশ অন ডেলিভারিতে।'
+      : "Alpa Zone BD — Trusted online shopping & clothing fashion store in Bangladesh. Shop men's T-shirts, hoodies, polos, panjabi, women's wear, kids clothing & watches with Cash on Delivery.";
+
+  return {
+    title: { absolute: title },
+    description,
+    alternates: { canonical: '/' },
+    openGraph: {
+      title,
+      description,
+      type: 'website',
+      url: '/',
+      images: [
+        {
+          url: '/brand/logo-wide.jpg',
+          alt: 'Alpa Zone BD — Online Shopping & Clothing Store Bangladesh',
+        },
+      ],
+    },
+    twitter: {
+      card: 'summary_large_image',
+      title,
+      description,
+      images: ['/brand/logo-wide.jpg'],
+    },
+  };
+}
 
 export default async function HomePage() {
   const [{ locale, t }, banners, categories, newest, discounted] = await Promise.all([
@@ -70,26 +113,21 @@ export default async function HomePage() {
     { icon: WhatsAppIcon, title: t.home.whySupportTitle, text: t.home.whySupportText },
   ];
 
-  // Lets Google show the shop name, logo and contact links.
-  const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000').replace(/\/$/, '');
+  // Lets Google show the shop name, logo, contact links, and internal search box.
   const jsonLd = {
     '@context': 'https://schema.org',
-    '@type': 'OnlineStore',
-    name: t.brand,
-    slogan: t.tagline,
-    url: siteUrl,
-    logo: `${siteUrl}/brand/logo.png`,
-    telephone: site.phone,
-    sameAs: [site.facebook, site.instagram].filter(Boolean),
-    areaServed: 'BD',
-    currenciesAccepted: 'BDT',
+    '@graph': [
+      buildOrganizationSchema(),
+      buildOnlineStoreSchema(t.metaDescription, t.tagline),
+      buildWebSiteSchema(),
+    ],
   };
 
   return (
     <>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }}
+        dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }}
       />
 
       <Hero
@@ -125,7 +163,7 @@ export default async function HomePage() {
                       {cover && (
                         <Image
                           src={cover}
-                          alt=""
+                          alt={`${tr(category, 'name', locale)} — ${t.brand}`}
                           fill
                           sizes="(min-width: 1280px) 300px, (min-width: 1024px) 25vw, 50vw"
                           className={`object-cover transition-transform duration-500 ease-soft group-hover:scale-105 ${
@@ -197,7 +235,11 @@ export default async function HomePage() {
                 <span key={design.id} className="relative aspect-[3/4] overflow-hidden rounded-xl bg-white">
                   <Image
                     src={design.src}
-                    alt=""
+                    alt={
+                      locale === 'bn'
+                        ? `Alpa Zone BD কাস্টম জার্সি ডিজাইন ${design.id}`
+                        : `Alpa Zone BD custom jersey design ${design.id}`
+                    }
                     fill
                     sizes="(min-width: 1024px) 190px, 31vw"
                     className="object-cover transition-transform duration-500 ease-soft hover:scale-105"
